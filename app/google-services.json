@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "46286175682",
+    "project_id": "satthuc-e120c",
+    "storage_bucket": "satthuc-e120c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:46286175682:android:5957982cd04f23c1e9aa5b",
+        "android_client_info": {
+          "package_name": "com.example.lap8"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDdpRwcl_Z_7InqzciUC45tTlTfebEzINk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
