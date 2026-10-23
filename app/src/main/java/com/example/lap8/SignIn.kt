@@ -15,17 +15,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import androidx.navigation.compose.rememberNavController
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 
 @Composable
 fun SignIn(navController: NavController) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(false) }
     val firebaseAuth = FirebaseAuth.getInstance()
+    val db = FirebaseFirestore.getInstance()
 
     Column(
         modifier = Modifier
@@ -41,7 +46,7 @@ fun SignIn(navController: NavController) {
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "🍕 PIZZERIA 🍕",
+                text = " HANI.STUDIO ",
                 color = Color.White,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold
@@ -51,7 +56,7 @@ fun SignIn(navController: NavController) {
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = "Wellcome Back PIZZERIA!",
+            text = "Wellcome Back HANI.STUDIO!",
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF8B0000)
@@ -97,44 +102,79 @@ fun SignIn(navController: NavController) {
 
         Button(
             onClick = {
-                if (email.isNotEmpty() && password.isNotEmpty()) {
-                    firebaseAuth.signInWithEmailAndPassword(email, password).addOnCompleteListener { task ->
-                        if (task.isSuccessful) {
-                            errorMessage = ""
-                            navController.navigate(Screen.Home.rout) {
-                                popUpTo(Screen.Signin.rout) { inclusive = true }
-                            }
-                        } else {
-                            val exception = task.exception
-                            errorMessage = when {
-                                exception?.message?.contains("password", ignoreCase = true) == true -> 
-                                    "Mật khẩu không chính xác hoặc quá yếu."
-                                exception?.message?.contains("no user record", ignoreCase = true) == true ||
-                                exception?.message?.contains("user-not-found", ignoreCase = true) == true -> 
-                                    "Tài khoản không tồn tại."
-                                exception?.message?.contains("badly formatted", ignoreCase = true) == true ||
-                                exception?.message?.contains("email", ignoreCase = true) == true -> 
-                                    "Định dạng email không hợp lệ."
-                                else -> "Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin."
+                if (email.isNotBlank() && password.isNotBlank()) {
+                    isLoading = true
+                    errorMessage = ""
+                    firebaseAuth.signInWithEmailAndPassword(email.trim(), password)
+                        .addOnCompleteListener { task ->
+                            if (task.isSuccessful) {
+                                val uid = firebaseAuth.currentUser?.uid
+                                if (uid != null) {
+                                    // Bắt buộc kiểm tra role trong collection "users" trên Firestore bằng uid
+                                    db.collection("users").document(uid).get()
+                                        .addOnSuccessListener { document ->
+                                            isLoading = false
+                                            val role = document.getString("role")?.trim()
+                                            if (document.exists() && "admin".equals(role, ignoreCase = true)) {
+                                                // CHỈ khi role == "admin" -> Điều hướng sang màn hình Admin
+                                                navController.navigate(Screen.AdminProduct.rout) {
+                                                    popUpTo(Screen.Signin.rout) { inclusive = true }
+                                                }
+                                            } else {
+                                                // Khi role == "user" hoặc không tìm thấy role -> Điều hướng sang màn hình Khách hàng (Home)
+                                                navController.navigate(Screen.Home.rout) {
+                                                    popUpTo(Screen.Signin.rout) { inclusive = true }
+                                                }
+                                            }
+                                        }
+                                        .addOnFailureListener {
+                                            isLoading = false
+                                            // Nếu lỗi kết nối Firestore -> Mặc định điều hướng về màn hình Khách hàng
+                                            navController.navigate(Screen.Home.rout) {
+                                                popUpTo(Screen.Signin.rout) { inclusive = true }
+                                            }
+                                        }
+                                } else {
+                                    isLoading = false
+                                    errorMessage = "Không tìm thấy UID của tài khoản."
+                                }
+                            } else {
+                                isLoading = false
+                                val exception = task.exception
+                                errorMessage = when {
+                                    exception?.message?.contains("password", ignoreCase = true) == true ->
+                                        "Mật khẩu không chính xác."
+                                    (exception?.message?.contains("no user record", ignoreCase = true) == true) ||
+                                    (exception?.message?.contains("user-not-found", ignoreCase = true) == true) ->
+                                        "Tài khoản không tồn tại."
+                                    (exception?.message?.contains("badly formatted", ignoreCase = true) == true) ||
+                                    (exception?.message?.contains("email", ignoreCase = true) == true) ->
+                                        "Định dạng email không hợp lệ."
+                                    else -> "Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin."
+                                }
                             }
                         }
-                    }
                 } else {
-                    errorMessage = "Vui lòng không để trống các trường !!"
+                    errorMessage = "Vui lòng nhập đầy đủ Email và Mật khẩu!"
                 }
             },
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB00020)),
             shape = RoundedCornerShape(24.dp),
             modifier = Modifier
                 .width(320.dp)
-                .height(50.dp)
+                .height(50.dp),
+            enabled = !isLoading
         ) {
-            Text(
-                text = "Sign In",
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
+            if (isLoading) {
+                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
+            } else {
+                Text(
+                    text = "Sign In",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
 
         if (errorMessage.isNotEmpty()) {
@@ -196,4 +236,10 @@ fun SignIn(navController: NavController) {
             }
         }
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun SignInPreview() {
+    SignIn(navController = rememberNavController())
 }

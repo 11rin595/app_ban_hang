@@ -12,9 +12,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import androidx.navigation.compose.rememberNavController
 import com.google.firebase.auth.FirebaseAuth
 
 @Composable
@@ -35,7 +37,7 @@ fun HomeScreen(navController: NavController) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "P I Z Z E R I A",
+                text = "H A N I . S T U D I O",
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFFB00020),
@@ -45,7 +47,7 @@ fun HomeScreen(navController: NavController) {
             Spacer(modifier = Modifier.height(32.dp))
 
             Text(
-                text = "Delivering\nDeliciousness right\nto your door!",
+                text = "Nâng tầm phong cách\nthời trang của riêng bạn!",
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF111111),
@@ -69,7 +71,7 @@ fun HomeScreen(navController: NavController) {
 
             Button(
                 onClick = {
-                    // Action for start order
+                    navController.navigate(Screen.UserProduct.rout)
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB00020)),
                 shape = RoundedCornerShape(24.dp),
@@ -78,7 +80,7 @@ fun HomeScreen(navController: NavController) {
                     .height(48.dp)
             ) {
                 Text(
-                    text = "START ORDER",
+                    text = "SHOP NOW",
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
@@ -109,7 +111,7 @@ fun HomeScreen(navController: NavController) {
             }
         }
 
-        // Bottom illustration placeholder area (delivery rider with pizza)
+        // Bottom illustration placeholder area
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -118,10 +120,16 @@ fun HomeScreen(navController: NavController) {
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "🛵 🍕 Delivery Rider Illustration",
+                text = "🛍️ Thời trang cao cấp & Thiết kế độc quyền",
                 color = Color(0xFF333333),
                 fontWeight = FontWeight.Medium
             )
         }
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun HomeScreenPreview() {
+    HomeScreen(navController = rememberNavController())
 }

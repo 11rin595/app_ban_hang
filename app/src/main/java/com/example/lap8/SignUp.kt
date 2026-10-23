@@ -15,10 +15,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import androidx.navigation.compose.rememberNavController
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 
 @Composable
 fun SignUp(navController: NavController) {
@@ -27,6 +30,7 @@ fun SignUp(navController: NavController) {
     var confirmPassword by remember { mutableStateOf("") }
     val context = LocalContext.current
     val firebaseAuth = FirebaseAuth.getInstance()
+    val db = FirebaseFirestore.getInstance()
 
     Column(
         modifier = Modifier
@@ -42,7 +46,7 @@ fun SignUp(navController: NavController) {
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "🍕 PIZZERIA 🍕",
+                text = "🍕 HANI.STUDIO 🍕 ",
                 color = Color.White,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold
@@ -52,7 +56,7 @@ fun SignUp(navController: NavController) {
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = "Create Account - PIZZERIA!",
+            text = "Create Account - HANI.STUDIO!",
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF8B0000)
@@ -124,19 +128,32 @@ fun SignUp(navController: NavController) {
                     if (password == confirmPassword) {
                         firebaseAuth.createUserWithEmailAndPassword(email, password).addOnCompleteListener { task ->
                             if (task.isSuccessful) {
-                                Toast.makeText(context, "Registration Successful!", Toast.LENGTH_SHORT).show()
-                                navController.navigate(Screen.Signin.rout) {
-                                    popUpTo(Screen.Signup.rout) { inclusive = true }
+                                val uid = firebaseAuth.currentUser?.uid
+                                if (uid != null) {
+                                    val userMap = hashMapOf(
+                                        "email" to email,
+                                        "role" to "user" // Mặc định role là "user"
+                                    )
+                                    db.collection("users").document(uid).set(userMap)
+                                        .addOnSuccessListener {
+                                            Toast.makeText(context, "Đăng ký thành công!", Toast.LENGTH_SHORT).show()
+                                            navController.navigate(Screen.Signin.rout) {
+                                                popUpTo(Screen.Signup.rout) { inclusive = true }
+                                            }
+                                        }
+                                        .addOnFailureListener { e ->
+                                            Toast.makeText(context, "Tạo thông tin thất bại: ${e.message}", Toast.LENGTH_SHORT).show()
+                                        }
                                 }
                             } else {
-                                Toast.makeText(context, task.exception?.localizedMessage ?: "Registration failed", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, task.exception?.localizedMessage ?: "Đăng ký thất bại", Toast.LENGTH_SHORT).show()
                             }
                         }
                     } else {
-                        Toast.makeText(context, "Passwords do not match", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Mật khẩu không trùng khớp", Toast.LENGTH_SHORT).show()
                     }
                 } else {
-                    Toast.makeText(context, "Empty Fields Are not Allowed !!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Vui lòng nhập đầy đủ các trường !!", Toast.LENGTH_SHORT).show()
                 }
             },
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB00020)),
@@ -173,4 +190,10 @@ fun SignUp(navController: NavController) {
             )
         }
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun SignUpPreview() {
+    SignUp(navController = rememberNavController())
 }

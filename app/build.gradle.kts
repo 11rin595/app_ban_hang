@@ -50,6 +50,8 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.firebase.firestore)
+    implementation("io.coil-kt:coil-compose:2.6.0") // Thêm thư viện load ảnh
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

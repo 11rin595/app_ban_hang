@@ -47,5 +47,11 @@ fun Mynavigation() {
         composable(Screen.Signup.rout) {
             SignUp(navController = navController)
         }
+        composable(Screen.AdminProduct.rout) {
+            AdminProductScreen(navController = navController)
+        }
+        composable(Screen.UserProduct.rout) {
+            UserProductScreen(navController = navController)
+        }
     }
 }
