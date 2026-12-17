@@ -1,6 +1,8 @@
 package com.example.lap8
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -10,9 +12,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,52 +28,67 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import coil.compose.AsyncImage
-
-// Model cho mục trong giỏ hàng
-data class CartItem(
-    val product: Product,
-    var quantity: Int
-)
+import com.google.firebase.firestore.FirebaseFirestore
 
 @Composable
-fun UserProductScreen(navController: NavController, viewModel: ProductViewModel = viewModel()) {
-    val products by viewModel.products.collectAsState()
+fun UserProductScreen(navController: NavController) {
     val context = LocalContext.current
+    val db = remember { FirebaseFirestore.getInstance() }
+
+    val realTimeProducts = remember { mutableStateListOf<Product>() }
+
+    // Đọc dữ liệu thời gian thực (addSnapshotListener) từ collection "products" trên Cloud Firestore
+    DisposableEffect(Unit) {
+        val listener = db.collection("products").addSnapshotListener { snapshot, _ ->
+            if (snapshot != null) {
+                realTimeProducts.clear()
+                for (doc in snapshot.documents) {
+                    val p = doc.toObject(Product::class.java)
+                    if (p != null) {
+                        p.id = doc.id
+                        p.name = p.name.trim()
+                        p.category = p.category.trim()
+                        p.description = p.description.trim()
+                        realTimeProducts.add(p)
+                    }
+                }
+            }
+        }
+        onDispose { listener.remove() }
+    }
 
     // State cho tìm kiếm và bộ lọc danh mục
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Tất cả") }
 
-    // State cho giỏ hàng
-    val cartItems = remember { mutableStateListOf<CartItem>() }
-    var showCartDialog by remember { mutableStateOf(false) }
+    // State cho Chi tiết sản phẩm khi click vào Card
+    var selectedProductForDetail by remember { mutableStateOf<Product?>(null) }
 
-    // State cho Dialog chọn số lượng khi click "Chọn mua"
+    // State cho Dialog chọn số lượng và size khi click "Chọn mua"
     var selectedProductForDialog by remember { mutableStateOf<Product?>(null) }
     var dialogQuantity by remember { mutableIntStateOf(1) }
+    val sizes = listOf("S", "M", "L", "XL")
+    var selectedSize by remember { mutableStateOf("M") }
 
-    // Tính toán tổng số lượng sản phẩm và tổng tiền trong giỏ hàng
-    val totalQuantity = cartItems.sumOf { it.quantity }
-    val totalPrice = cartItems.sumOf { it.product.price * it.quantity }
+    // Tính toán tổng số lượng trong CartManager
+    val totalQuantity = CartManager.totalQuantity()
 
-    // Danh sách các loại sản phẩm lấy động từ danh sách dữ liệu
-    val categories = remember(products) {
-        listOf("Tất cả") + products.map { it.category }.filter { it.isNotBlank() }.distinct()
+    // Danh sách các loại sản phẩm lấy động từ dữ liệu thật
+    val categories = remember(realTimeProducts.toList()) {
+        listOf("Tất cả") + realTimeProducts.map { it.category.trim() }.filter { it.isNotBlank() }.distinct()
     }
 
     // Lọc danh sách sản phẩm theo kết quả tìm kiếm và danh mục đang chọn
-    val filteredProducts = remember(products, searchQuery, selectedCategory) {
-        products.filter { product ->
+    val filteredProducts = remember(realTimeProducts.toList(), searchQuery, selectedCategory) {
+        realTimeProducts.filter { product ->
             val matchesSearch = searchQuery.isEmpty() ||
-                    product.name.contains(searchQuery, ignoreCase = true) ||
-                    product.category.contains(searchQuery, ignoreCase = true)
+                    product.name.trim().contains(searchQuery.trim(), ignoreCase = true) ||
+                    product.category.trim().contains(searchQuery.trim(), ignoreCase = true)
             val matchesCategory = selectedCategory == "Tất cả" ||
-                    product.category.equals(selectedCategory, ignoreCase = true)
+                    product.category.trim().equals(selectedCategory.trim(), ignoreCase = true)
             matchesSearch && matchesCategory
         }
     }
@@ -82,7 +99,7 @@ fun UserProductScreen(navController: NavController, viewModel: ProductViewModel 
             .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Top Bar kèm Nút Giỏ Hàng & Badge
+        // Top Bar kèm Nút Đơn hàng của tôi & Nút Giỏ hàng có Badge
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -94,12 +111,21 @@ fun UserProductScreen(navController: NavController, viewModel: ProductViewModel 
             }
             Text(
                 text = "Danh sách sản phẩm",
-                fontSize = 20.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 4.dp)
             )
 
             Spacer(modifier = Modifier.weight(1f))
+
+            // Icon Đơn hàng của tôi
+            IconButton(onClick = { navController.navigate(Screen.MyOrders.rout) }) {
+                Icon(
+                    Icons.Default.ShoppingBag,
+                    contentDescription = "Đơn hàng của tôi",
+                    tint = Color(0xFF4CAF50)
+                )
+            }
 
             // Icon Giỏ Hàng có hiển thị badge tổng số lượng
             BadgedBox(
@@ -114,7 +140,7 @@ fun UserProductScreen(navController: NavController, viewModel: ProductViewModel 
                     }
                 }
             ) {
-                IconButton(onClick = { showCartDialog = true }) {
+                IconButton(onClick = { navController.navigate(Screen.Cart.rout) }) {
                     Icon(
                         Icons.Default.ShoppingCart,
                         contentDescription = "Giỏ hàng",
@@ -177,7 +203,7 @@ fun UserProductScreen(navController: NavController, viewModel: ProductViewModel 
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (products.isEmpty()) "Chưa có sản phẩm nào" else "Không tìm thấy sản phẩm phù hợp",
+                    text = if (realTimeProducts.isEmpty()) "Chưa có sản phẩm nào" else "Không tìm thấy sản phẩm phù hợp",
                     fontSize = 16.sp,
                     color = Color.Gray
                 )
@@ -192,9 +218,13 @@ fun UserProductScreen(navController: NavController, viewModel: ProductViewModel 
                 items(filteredProducts) { product ->
                     UserProductItem(
                         product = product,
+                        onItemClick = {
+                            selectedProductForDetail = product
+                        },
                         onBuyClick = {
-                            selectedProductForDialog = product
+                            selectedSize = "M"
                             dialogQuantity = 1
+                            selectedProductForDialog = product
                         }
                     )
                 }
@@ -202,36 +232,136 @@ fun UserProductScreen(navController: NavController, viewModel: ProductViewModel 
         }
     }
 
-    // 1. AlertDialog Chọn số lượng khi bấm "Chọn mua"
+    // 1. Hộp thoại Chi tiết sản phẩm khi nhấn vào Card
+    selectedProductForDetail?.let { product ->
+        AlertDialog(
+            onDismissRequest = { selectedProductForDetail = null },
+            title = {
+                Text(text = product.name.trim(), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    AsyncImage(
+                        model = product.imageUrl.takeIf { it.isNotEmpty() } ?: "https://via.placeholder.com/150",
+                        contentDescription = product.name,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(160.dp)
+                            .clip(RoundedCornerShape(8.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(text = "Loại: ${product.category.trim()}", fontSize = 14.sp, color = Color.Gray)
+                        Text(
+                            text = "${product.price.toLong()} VNĐ",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFD32F2F)
+                        )
+                    }
+
+                    HorizontalDivider()
+
+                    Text(text = "Giới thiệu sản phẩm:", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(
+                        text = product.description.takeIf { it.isNotBlank() } ?: "Chưa có mô tả chi tiết cho sản phẩm này.",
+                        fontSize = 13.sp,
+                        color = Color.DarkGray,
+                        lineHeight = 18.sp
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        selectedProductForDetail = null
+                        selectedSize = "M"
+                        dialogQuantity = 1
+                        selectedProductForDialog = product
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50)),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("Chọn mua", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedProductForDetail = null }) {
+                    Text("Đóng")
+                }
+            }
+        )
+    }
+
+    // 2. AlertDialog Chọn số lượng & Size giống Shopee khi bấm "Chọn mua"
     selectedProductForDialog?.let { product ->
         AlertDialog(
             onDismissRequest = { selectedProductForDialog = null },
             title = {
                 Text(
-                    text = "Chọn số lượng",
+                    text = "Chọn kích thước & số lượng",
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp
                 )
             },
             text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Text(
-                        text = product.name,
+                        text = product.name.trim(),
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        fontSize = 16.sp
                     )
                     Text(
                         text = "Đơn giá: ${product.price.toLong()} VNĐ",
                         color = Color(0xFFD32F2F),
                         fontSize = 14.sp,
-                        modifier = Modifier.padding(bottom = 16.dp)
+                        fontWeight = FontWeight.Bold
                     )
 
-                    // Nút tăng/giảm số lượng (+ -)
+                    HorizontalDivider()
+
+                    // Chọn Size giống Shopee
+                    Text(text = "Chọn Size:", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        sizes.forEach { size ->
+                            val isSelected = (size == selectedSize)
+                            OutlinedButton(
+                                onClick = { selectedSize = size },
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (isSelected) Color(0xFF2196F3) else Color.Transparent,
+                                    contentColor = if (isSelected) Color.White else Color.Black
+                                ),
+                                border = BorderStroke(1.dp, if (isSelected) Color(0xFF2196F3) else Color.LightGray),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp),
+                                contentPadding = PaddingValues(0.dp)
+                            ) {
+                                Text(text = size, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
+                    }
+
+                    // Chọn số lượng (+ -)
+                    Text(text = "Số lượng:", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         OutlinedIconButton(
                             onClick = { if (dialogQuantity > 1) dialogQuantity-- },
@@ -246,7 +376,7 @@ fun UserProductScreen(navController: NavController, viewModel: ProductViewModel 
                             text = dialogQuantity.toString(),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 20.dp)
+                            modifier = Modifier.padding(horizontal = 24.dp)
                         )
 
                         OutlinedIconButton(
@@ -262,17 +392,16 @@ fun UserProductScreen(navController: NavController, viewModel: ProductViewModel 
             confirmButton = {
                 Button(
                     onClick = {
-                        val existingIndex = cartItems.indexOfFirst { it.product.id == product.id }
-                        if (existingIndex >= 0) {
-                            val currentItem = cartItems[existingIndex]
-                            cartItems[existingIndex] = currentItem.copy(quantity = currentItem.quantity + dialogQuantity)
-                        } else {
-                            cartItems.add(CartItem(product = product, quantity = dialogQuantity))
-                        }
-                        Toast.makeText(context, "Đã thêm $dialogQuantity ${product.name} vào giỏ hàng", Toast.LENGTH_SHORT).show()
+                        CartManager.addProduct(product, dialogQuantity, selectedSize)
+                        Toast.makeText(
+                            context,
+                            "Đã thêm $dialogQuantity ${product.name.trim()} (Size $selectedSize) vào giỏ hàng",
+                            Toast.LENGTH_SHORT
+                        ).show()
                         selectedProductForDialog = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50)),
+                    shape = RoundedCornerShape(8.dp)
                 ) {
                     Text("Thêm vào giỏ", color = Color.White)
                 }
@@ -284,215 +413,15 @@ fun UserProductScreen(navController: NavController, viewModel: ProductViewModel 
             }
         )
     }
-
-    // 2 & 3 & 4. Dialog / Màn hình Giỏ hàng & Thanh toán
-    if (showCartDialog) {
-        Dialog(onDismissRequest = { showCartDialog = false }) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .wrapContentHeight(),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp
-            ) {
-                Column(
-                    modifier = Modifier
-                        .padding(20.dp)
-                        .fillMaxWidth()
-                ) {
-                    // Tiêu đề Giỏ hàng
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "🛒 Giỏ hàng của bạn",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        IconButton(onClick = { showCartDialog = false }) {
-                            Icon(Icons.Default.Clear, contentDescription = "Đóng")
-                        }
-                    }
-
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-                    if (cartItems.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(150.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(text = "Giỏ hàng đang trống", color = Color.Gray, fontSize = 16.sp)
-                        }
-                    } else {
-                        // Danh sách món trong giỏ hàng
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 280.dp)
-                        ) {
-                            items(cartItems, key = { it.product.id }) { item ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    AsyncImage(
-                                        model = item.product.imageUrl.takeIf { it.isNotEmpty() } ?: "https://via.placeholder.com/150",
-                                        contentDescription = item.product.name,
-                                        modifier = Modifier
-                                            .size(50.dp)
-                                            .clip(RoundedCornerShape(6.dp)),
-                                        contentScale = ContentScale.Crop
-                                    )
-
-                                    Spacer(modifier = Modifier.width(10.dp))
-
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = item.product.name,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp
-                                        )
-                                        Text(
-                                            text = "${(item.product.price * item.quantity).toLong()} VNĐ",
-                                            color = Color(0xFFD32F2F),
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-
-                                    // Nút điều chỉnh số lượng trong giỏ hàng
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(
-                                            onClick = {
-                                                val index = cartItems.indexOf(item)
-                                                if (index >= 0) {
-                                                    if (item.quantity > 1) {
-                                                        cartItems[index] = item.copy(quantity = item.quantity - 1)
-                                                    } else {
-                                                        cartItems.removeAt(index)
-                                                    }
-                                                }
-                                            },
-                                            modifier = Modifier.size(28.dp)
-                                        ) {
-                                            Icon(Icons.Default.Remove, contentDescription = "Giảm", modifier = Modifier.size(16.dp))
-                                        }
-
-                                        Text(
-                                            text = item.quantity.toString(),
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp,
-                                            modifier = Modifier.padding(horizontal = 6.dp)
-                                        )
-
-                                        IconButton(
-                                            onClick = {
-                                                val index = cartItems.indexOf(item)
-                                                if (index >= 0) {
-                                                    cartItems[index] = item.copy(quantity = item.quantity + 1)
-                                                }
-                                            },
-                                            modifier = Modifier.size(28.dp)
-                                        ) {
-                                            Icon(Icons.Default.Add, contentDescription = "Tăng", modifier = Modifier.size(16.dp))
-                                        }
-
-                                        IconButton(
-                                            onClick = { cartItems.remove(item) },
-                                            modifier = Modifier.size(28.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Delete,
-                                                contentDescription = "Xóa",
-                                                tint = Color.Red,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                                HorizontalDivider(color = Color(0xFFEEEEEE))
-                            }
-                        }
-
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-
-                        // 3. Hiển thị Tổng số lượng & Tổng tiền
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(text = "Tổng số lượng:", fontSize = 14.sp, color = Color.Gray)
-                                Text(
-                                    text = "$totalQuantity sản phẩm",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(text = "Tổng thanh toán:", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                Text(
-                                    text = "${totalPrice.toLong()} VNĐ",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFD32F2F)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // 4. Nút Xác nhận Thanh toán
-                        Button(
-                            onClick = {
-                                Toast.makeText(
-                                    context,
-                                    "Thanh toán thành công! Tổng tiền: ${totalPrice.toLong()} VNĐ. Cảm ơn bạn đã mua hàng!",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                                cartItems.clear()
-                                showCartDialog = false
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50)),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                        ) {
-                            Text(
-                                text = "THANH TOÁN (${totalPrice.toLong()} VNĐ)",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable
-fun UserProductItem(product: Product, onBuyClick: () -> Unit) {
+fun UserProductItem(product: Product, onItemClick: () -> Unit, onBuyClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = 6.dp)
+            .clickable { onItemClick() },
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -515,20 +444,29 @@ fun UserProductItem(product: Product, onBuyClick: () -> Unit) {
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = product.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = product.name.trim(), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "${product.price.toLong()} VNĐ",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color(0xFFD32F2F)
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Loại: ${product.category}",
+                    text = "Loại: ${product.category.trim()}",
                     fontSize = 12.sp,
                     color = Color.Gray
                 )
+                if (product.description.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = product.description.trim(),
+                        fontSize = 12.sp,
+                        color = Color.DarkGray,
+                        maxLines = 1
+                    )
+                }
             }
 
             // Nút "Chọn mua"

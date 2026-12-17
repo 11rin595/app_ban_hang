@@ -50,8 +50,26 @@ fun Mynavigation() {
         composable(Screen.AdminProduct.rout) {
             AdminProductScreen(navController = navController)
         }
+        composable(Screen.AdminDashboard.rout) {
+            AdminDashboardScreen(navController = navController)
+        }
+        composable(Screen.ManageOrders.rout) {
+            ManageOrdersScreen(navController = navController)
+        }
+        composable(Screen.ReportsStatistics.rout) {
+            ReportsStatisticsScreen(navController = navController)
+        }
         composable(Screen.UserProduct.rout) {
             UserProductScreen(navController = navController)
+        }
+        composable(Screen.Cart.rout) {
+            CartScreen(navController = navController)
+        }
+        composable(Screen.MyOrders.rout) {
+            MyOrdersScreen(navController = navController)
+        }
+        composable(Screen.ManageReviews.rout) {
+            ManageReviewsScreen(navController = navController)
         }
     }
 }

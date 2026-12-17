@@ -80,7 +80,27 @@ fun HomeScreen(navController: NavController) {
                     .height(48.dp)
             ) {
                 Text(
-                    text = "SHOP NOW",
+                    text = "MUA SẮM NGAY",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Button(
+                onClick = {
+                    navController.navigate(Screen.MyOrders.rout)
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E88E5)),
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier
+                    .width(200.dp)
+                    .height(48.dp)
+            ) {
+                Text(
+                    text = "ĐƠN HÀNG CỦA TÔI",
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
@@ -103,7 +123,7 @@ fun HomeScreen(navController: NavController) {
                     .height(48.dp)
             ) {
                 Text(
-                    text = "SignOut",
+                    text = "Đăng xuất",
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp

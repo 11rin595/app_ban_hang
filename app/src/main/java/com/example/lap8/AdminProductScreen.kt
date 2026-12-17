@@ -40,6 +40,7 @@ fun AdminProductScreen(navController: NavController, viewModel: ProductViewModel
     var category by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var imageUrl by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
     var isEditing by remember { mutableStateOf(false) }
 
     Column(
@@ -89,8 +90,21 @@ fun AdminProductScreen(navController: NavController, viewModel: ProductViewModel
             onValueChange = { imageUrl = it },
             placeholder = { Text("Đường dẫn hình ảnh") },
             leadingIcon = { Icon(Icons.Default.Folder, contentDescription = null, tint = Color.Black) },
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
             singleLine = true,
+            shape = RoundedCornerShape(8.dp)
+        )
+
+        // Ô nhập Giới thiệu sản phẩm (multiline)
+        OutlinedTextField(
+            value = description,
+            onValueChange = { description = it },
+            placeholder = { Text("Giới thiệu sản phẩm") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(110.dp)
+                .padding(bottom = 16.dp),
+            maxLines = 4,
             shape = RoundedCornerShape(8.dp)
         )
 
@@ -103,7 +117,8 @@ fun AdminProductScreen(navController: NavController, viewModel: ProductViewModel
                         name = name,
                         category = category,
                         price = price.toDoubleOrNull() ?: 0.0,
-                        imageUrl = imageUrl
+                        imageUrl = imageUrl,
+                        description = description.trim()
                     )
 
                     if (isEditing) {
@@ -111,14 +126,14 @@ fun AdminProductScreen(navController: NavController, viewModel: ProductViewModel
                             if (success) {
                                 Toast.makeText(context, "Cập nhật thành công", Toast.LENGTH_SHORT).show()
                                 isEditing = false
-                                id = ""; name = ""; category = ""; price = ""; imageUrl = ""
+                                id = ""; name = ""; category = ""; price = ""; imageUrl = ""; description = ""
                             }
                         }
                     } else {
                         viewModel.addProduct(product) { success ->
                             if (success) {
                                 Toast.makeText(context, "Thêm thành công", Toast.LENGTH_SHORT).show()
-                                name = ""; category = ""; price = ""; imageUrl = ""
+                                name = ""; category = ""; price = ""; imageUrl = ""; description = ""
                             }
                         }
                     }
@@ -159,6 +174,7 @@ fun AdminProductScreen(navController: NavController, viewModel: ProductViewModel
                         category = product.category
                         price = product.price.toLong().toString()
                         imageUrl = product.imageUrl
+                        description = product.description
                     },
                     onDelete = {
                         viewModel.deleteProduct(product.id)
@@ -171,46 +187,62 @@ fun AdminProductScreen(navController: NavController, viewModel: ProductViewModel
 
 @Composable
 fun ProductItem(product: Product, onEdit: () -> Unit, onDelete: () -> Unit) {
-    Row(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp)
-            .border(1.dp, Color(0xFF90CAF9), RoundedCornerShape(8.dp))
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(vertical = 6.dp),
+        shape = RoundedCornerShape(8.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        AsyncImage(
-            model = product.imageUrl.takeIf { it.isNotEmpty() } ?: "https://via.placeholder.com/150",
-            contentDescription = "Hình sản phẩm",
+        Row(
             modifier = Modifier
-                .size(60.dp)
-                .clip(RoundedCornerShape(4.dp)),
-            contentScale = ContentScale.Crop
-        )
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AsyncImage(
+                model = product.imageUrl.takeIf { it.isNotEmpty() } ?: "https://via.placeholder.com/150",
+                contentDescription = "Hình sản phẩm",
+                modifier = Modifier
+                    .size(60.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                contentScale = ContentScale.Crop
+            )
 
-        Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(16.dp))
 
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = "Tên sp: ${product.name}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(text = "Giá sp: ${product.price.toLong()}", fontSize = 14.sp)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(text = "Loại sp: ${product.category}", fontSize = 14.sp)
-        }
-
-        Column {
-            IconButton(
-                onClick = onEdit,
-                modifier = Modifier.border(1.dp, Color(0xFFFFC107), RoundedCornerShape(4.dp)).size(36.dp)
-            ) {
-                Icon(Icons.Default.Edit, contentDescription = "Sửa", tint = Color(0xFFFFC107), modifier = Modifier.size(20.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = "Tên sp: ${product.name}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(text = "Giá sp: ${product.price.toLong()} VNĐ", fontSize = 14.sp, color = Color(0xFFD32F2F))
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(text = "Loại: ${product.category}", fontSize = 13.sp, color = Color.Gray)
+                if (product.description.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Mô tả: ${product.description}",
+                        fontSize = 12.sp,
+                        color = Color.DarkGray,
+                        maxLines = 2
+                    )
+                }
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.border(1.dp, Color.Red, RoundedCornerShape(4.dp)).size(36.dp)
-            ) {
-                Icon(Icons.Default.Delete, contentDescription = "Xóa", tint = Color.Red, modifier = Modifier.size(20.dp))
+
+            Column {
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier.border(1.dp, Color(0xFFFFC107), RoundedCornerShape(4.dp)).size(36.dp)
+                ) {
+                    Icon(Icons.Default.Edit, contentDescription = "Sửa", tint = Color(0xFFFFC107), modifier = Modifier.size(20.dp))
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.border(1.dp, Color.Red, RoundedCornerShape(4.dp)).size(36.dp)
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = "Xóa", tint = Color.Red, modifier = Modifier.size(20.dp))
+                }
             }
         }
     }

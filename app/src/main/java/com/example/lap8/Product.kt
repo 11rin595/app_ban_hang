@@ -5,5 +5,12 @@ data class Product(
     var name: String = "",
     var category: String = "",
     var price: Double = 0.0,
-    var imageUrl: String = ""
+    var imageUrl: String = "",
+    var description: String = ""
+)
+
+data class CartItem(
+    val product: Product,
+    var quantity: Int,
+    var selectedSize: String = "M"
 )

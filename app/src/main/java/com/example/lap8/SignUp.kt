@@ -6,7 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,7 +29,10 @@ import com.google.firebase.firestore.FirebaseFirestore
 fun SignUp(navController: NavController) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
     var confirmPassword by remember { mutableStateOf("") }
+    var confirmPasswordVisible by remember { mutableStateOf(false) }
+
     val context = LocalContext.current
     val firebaseAuth = FirebaseAuth.getInstance()
     val db = FirebaseFirestore.getInstance()
@@ -46,7 +51,7 @@ fun SignUp(navController: NavController) {
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "🍕 HANI.STUDIO 🍕 ",
+                text = "✨ HANI.STUDIO ✨ ",
                 color = Color.White,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold
@@ -56,7 +61,7 @@ fun SignUp(navController: NavController) {
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = "Create Account - HANI.STUDIO!",
+            text = "Tạo Tài Khoảng - HANI.STUDIO!",
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF8B0000)
@@ -81,14 +86,16 @@ fun SignUp(navController: NavController) {
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            placeholder = { Text("Password", color = Color(0xFFB00020)) },
-            visualTransformation = PasswordVisualTransformation(),
+            placeholder = { Text("Mật Khẩu", color = Color(0xFFB00020)) },
+            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Lock,
-                    contentDescription = "Lock Icon",
-                    tint = Color(0xFFB00020)
-                )
+                IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                    Icon(
+                        imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                        contentDescription = if (passwordVisible) "Ẩn mật khẩu" else "Hiện mật khẩu",
+                        tint = Color(0xFFB00020)
+                    )
+                }
             },
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -103,14 +110,16 @@ fun SignUp(navController: NavController) {
         OutlinedTextField(
             value = confirmPassword,
             onValueChange = { confirmPassword = it },
-            placeholder = { Text("Confirm Password", color = Color(0xFFB00020)) },
-            visualTransformation = PasswordVisualTransformation(),
+            placeholder = { Text("Xác Nhận Mật Khẩu ", color = Color(0xFFB00020)) },
+            visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Lock,
-                    contentDescription = "Lock Icon",
-                    tint = Color(0xFFB00020)
-                )
+                IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
+                    Icon(
+                        imageVector = if (confirmPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                        contentDescription = if (confirmPasswordVisible) "Ẩn mật khẩu" else "Hiện mật khẩu",
+                        tint = Color(0xFFB00020)
+                    )
+                }
             },
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -163,7 +172,7 @@ fun SignUp(navController: NavController) {
                 .height(50.dp)
         ) {
             Text(
-                text = "Sign Up",
+                text = "ĐĂNG KÝ",
                 color = Color.White,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
@@ -176,9 +185,9 @@ fun SignUp(navController: NavController) {
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "Already have an account? ", color = Color.Gray, fontSize = 14.sp)
+            Text(text = "Bạn đã có tài khoảng? ", color = Color.Gray, fontSize = 14.sp)
             Text(
-                text = "Sign In",
+                text = "Đăng Nhập",
                 color = Color(0xFFB00020),
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,

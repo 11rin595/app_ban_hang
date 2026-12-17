@@ -1,20 +1,24 @@
 package com.example.lap8
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,10 +29,17 @@ import com.google.firebase.firestore.FirebaseFirestore
 
 @Composable
 fun SignIn(navController: NavController) {
+    val context = LocalContext.current
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
+
+    // State cho Quên mật khẩu
+    var showForgotPasswordDialog by remember { mutableStateOf(false) }
+    var forgotPasswordEmail by remember { mutableStateOf("") }
+
     val firebaseAuth = FirebaseAuth.getInstance()
     val db = FirebaseFirestore.getInstance()
 
@@ -81,14 +92,16 @@ fun SignIn(navController: NavController) {
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            placeholder = { Text("Password", color = Color(0xFFB00020)) },
-            visualTransformation = PasswordVisualTransformation(),
+            placeholder = { Text("Mật Khẩu", color = Color(0xFFB00020)) },
+            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Lock,
-                    contentDescription = "Lock Icon",
-                    tint = Color(0xFFB00020)
-                )
+                IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                    Icon(
+                        imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                        contentDescription = if (passwordVisible) "Ẩn mật khẩu" else "Hiện mật khẩu",
+                        tint = Color(0xFFB00020)
+                    )
+                }
             },
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -98,7 +111,26 @@ fun SignIn(navController: NavController) {
             modifier = Modifier.width(320.dp)
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Dòng Quên mật khẩu? canh phải ngay dưới ô nhập Password
+        Row(
+            modifier = Modifier.width(320.dp),
+            horizontalArrangement = Arrangement.End
+        ) {
+            Text(
+                text = "Quên mật khẩu?",
+                color = Color(0xFFB00020),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable {
+                    forgotPasswordEmail = email.trim()
+                    showForgotPasswordDialog = true
+                }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
 
         Button(
             onClick = {
@@ -116,8 +148,8 @@ fun SignIn(navController: NavController) {
                                             isLoading = false
                                             val role = document.getString("role")?.trim()
                                             if (document.exists() && "admin".equals(role, ignoreCase = true)) {
-                                                // CHỈ khi role == "admin" -> Điều hướng sang màn hình Admin
-                                                navController.navigate(Screen.AdminProduct.rout) {
+                                                // CHỈ khi role == "admin" -> Điều hướng sang màn hình Admin Dashboard
+                                                navController.navigate(Screen.AdminDashboard.rout) {
                                                     popUpTo(Screen.Signin.rout) { inclusive = true }
                                                 }
                                             } else {
@@ -169,7 +201,7 @@ fun SignIn(navController: NavController) {
                 CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
             } else {
                 Text(
-                    text = "Sign In",
+                    text = "ĐĂNG NHẬP",
                     color = Color.White,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
@@ -194,9 +226,9 @@ fun SignIn(navController: NavController) {
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "Is it first for you? ", color = Color.Gray, fontSize = 14.sp)
+            Text(text = "Chưa có tài khoản?", color = Color.Gray, fontSize = 14.sp)
             Text(
-                text = "Sign Up now!",
+                text = "Đăng ký ngay!",
                 color = Color(0xFFB00020),
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
@@ -208,7 +240,7 @@ fun SignIn(navController: NavController) {
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        Text(text = "OR Sign In with", color = Color.Gray, fontSize = 12.sp)
+        Text(text = "Hoặc đăng nhập bằng", color = Color.Gray, fontSize = 12.sp)
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -235,6 +267,65 @@ fun SignIn(navController: NavController) {
                 Text("f", fontWeight = FontWeight.Bold, color = Color.Blue)
             }
         }
+    }
+
+    // Hộp thoại Quên mật khẩu
+    if (showForgotPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = { showForgotPasswordDialog = false },
+            title = { Text(text = "Quên mật khẩu", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(text = "Nhập email của bạn để nhận liên kết đặt lại mật khẩu:", fontSize = 14.sp)
+                    OutlinedTextField(
+                        value = forgotPasswordEmail,
+                        onValueChange = { forgotPasswordEmail = it },
+                        placeholder = { Text("Email") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val targetEmail = forgotPasswordEmail.trim()
+                        if (targetEmail.isBlank()) {
+                            Toast.makeText(context, "Vui lòng nhập địa chỉ email!", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+
+                        firebaseAuth.sendPasswordResetEmail(targetEmail)
+                            .addOnCompleteListener { task ->
+                                if (task.isSuccessful) {
+                                    Toast.makeText(
+                                        context,
+                                        "Đã gửi email đặt lại mật khẩu. Vui lòng kiểm tra hộp thư (cả mục Spam/Thư rác)!",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                    showForgotPasswordDialog = false
+                                } else {
+                                    val error = task.exception?.localizedMessage ?: "Gửi email thất bại"
+                                    Toast.makeText(context, "Lỗi: $error", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB00020)),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("Gửi link", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showForgotPasswordDialog = false }) {
+                    Text("Hủy")
+                }
+            }
+        )
     }
 }
 
